@@ -1,0 +1,160 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 真库冒烟：同一份实体模型、同一批 LINQ，分别在 SQL Server / MySQL / PostgreSQL 上
+       渲染 + 执行 + 物化，断言「结果值相同」。
+
+       ── 与 WaahDBL.Integration.Tests 的分工 ──────────────────────────────
+       Integration.Tests  = SQLite 内存库，零凭据、默认运行，验证 SQL 语义正确性；
+       本工程             = 外部真库，默认 Skip，验证「跨引擎结果一致性」。
+
+       真库能抓到纯 SQL 文本断言抓不到的东西（都是实测踩到的）：
+         · T-SQL 4145 —— bit 列不能直接当 WHERE 条件；
+         · 各家 money/numeric 的小数位不同，AVG 少一位就断言失败；
+         · 各引擎默认的 NULL 排序方向相反（PG 把 NULL 放最后）；
+         · 驱动层——参数类型、类型转换、事务，文本断言完全看不见。
+
+       ── 为什么默认 Skip 而不是默认跑 ─────────────────────────────────────
+       CI 里没有 192.168.1.2，默认跑必然红。连接串从环境变量或仓库根的
+       .realdb.env（已 gitignore）读取；一个都没有时整组 Skip，CI 保持绿。
+
+       本地跑法（三种任选）：
+         export WAAHDBL_IT_MSSQL='Server=...;Database=WaahDBLTest;User Id=...;Password=...;TrustServerCertificate=true'
+         export WAAHDBL_IT_MYSQL='Server=...;Port=3306;User ID=...;Password=...'
+         export WAAHDBL_IT_PG='Host=...;Port=5432;Username=...;Password=...;Database=waahdbltest'
+       或把这三行写进仓库根的 .realdb.env（参考 .realdb.env.example）。
+
+       ★ 连接串里的 Database 不生效：RealDbBootstrap.Prepare 统一接管库名
+         （SQL Server → WaahDBLTest；PG / MySQL → waahdbltest；Oracle 由账号决定；
+         SQLite → 同目录 waahdbltest.db，不存在则建）。测试永远跑在专用库上，
+         既不会往业务库里写东西，也不依赖业务库的结构或数据。
+       数据前置条件：无。用例自建 smoke_* / scratch 表并在用完后清理。
+         建库需要 dbcreator（SQL Server）/ CREATEDB（PG）/ CREATE（MySQL）权限。
+       历史备注（已过时，勿据此配置）：早期用例曾依赖三库的 AdventureWorks2022 结构一致
+         （71 表 / 486 列 / 760,837 行），生成脚本见 .probe/DbProbe 与
+         MyOrmDocs/03-Research/2026-10-30-AdventureWorks2022-Three-Engine-Rebuild.md。
+
+       ── 目录结构（按 SQL 知识点，不按引擎）────────────────────────────────
+       目录名 = 章节（连续编号 00–50，唯一、不跳号）；文件名 = 该章节下的子要点。
+       分两段：00–36 是「按语法面」的章节，37–50 是后期按「语义横切面」补的矩阵
+       （类型映射 / 整数语义 / 位运算 / 空串 …），两边都按知识点归，不按引擎归。
+
+       00-Setup                库指纹（环境前置，不是知识点）
+       01-Select               投影 · FROM 与连接（基础/聚合/变体/子查询）· WHERE ·
+                               GROUP BY/HAVING · 集合运算 · ORDER BY/分页 · 终结符 · 谓词与排序边角
+       02-Insert               VALUES 值来源 · OUTPUT/RETURNING · INSERT…SELECT · 往返自证
+       03-Update               常量 SET · 自引用 SET · 往返自证
+       04-Delete               WHERE 删除 · 往返自证
+       05-BooleanPosition      布尔在谓词位 / 值位 / 排序位；谓词落投影位被否决后的 CASE 出路
+       06-Functions            字符串 · 日期时间 · 数学（含出现在 WHERE 里的函数族）
+       07-Truncate             TRUNCATE 的三项方言语义（隐式提交 / 重置自增 / 保留自增）
+       08-Upsert               UPSERT 的各家写法与冲突语义
+       09-BulkInsert           批量插入通道（原生 / 回退）
+       10-Grouping             GROUPING SETS / ROLLUP / CUBE / GROUPING()
+       11-Transaction          事务边界 · 嵌套与保存点 · 提交失败必须冒泡
+       12-UpdateDeleteValues   UPDATE/DELETE 的 SET 值来源
+       13-UpdateDeleteBulkL3   批量改删的三层实现
+       14-TableOverride        db.Table(物理表名)：同结构分表
+       15-DmlSubquery          DML 里的子查询（IN / EXISTS / 标量）
+       16-ParameterBinding     参数绑定与类型映射
+       17-AggregateSubquery    聚合子查询（标量 / 相关）
+       18-BulkInsertCapacity   批量参数预算与分块
+       19-CteDml               CTE + INSERT/UPDATE/DELETE
+       20-CteSelect            CTE（普通 / 递归 / 链式）· 递归深度上限
+       21-Output               OUTPUT / RETURNING 落库回读
+       22-UpsertBulk           批量 Upsert
+       23-TempTable            临时表（会话级 / 事务级）
+       24-Window               窗口函数与帧
+       25-Ado                  Ado 原生面（含 Proc / OUT 参数 / 异步）
+       26-Aop                  AOP 拦截
+       27-GapProbe             缺口探针（保留的实验，不是契约）
+       28-DefaultValue         DEFAULT VALUES 与列默认值
+       29-SetOperation         UNION/INTERSECT/EXCEPT 的列对齐与去重
+       30-FirstSingle          First/Single 族的「只读 N 行」语义
+       31-Apply                CROSS/OUTER APPLY 与 LATERAL
+       32-Aggregate            聚合边角（空集 / 整型 AVG / 分组计数）
+       33-Paging               分页与 Count 的一致性
+       34-RowScope             无 WHERE 的改删必须显式放行
+       35-NullSemantics        NULL 变量参与比较的语义
+       36-Audit                审计列的改写与落库（含批量通道）
+       37-Connection           连接级行为（会话设置等）
+       38-TypeMapping          CLR 类型 ↔ 列类型的映射矩阵
+       39-IntervalTypes        TimeSpan / interval 类
+       40-OrderByExpressions   ORDER BY 的表达式与 CASE 键
+       41-CalendarTypes        DateOnly / TimeOnly 等日历类型
+       42-NumericTypes         数值精度与舍入
+       43-BinaryGrouping       byte[] 的分组与比较
+       44-IntegerSemantics     整数除法 / 截断 / 溢出
+       45-BulkTimeTypes        批量通道下的时间类型
+       46-EmptyStringWrite     空串写入（Oracle 的 '' = NULL）
+       47-OrderingDeterminism  排序确定性（NULL 位置 / 分页一致）
+       48-Bitwise              位运算
+       49-ExactString          C# 语义的字符串精确比较
+       50-ExplicitDbType       [Column(DbType=…)] 显式类型
+       Infrastructure/         实体模型 · 连接串解析 · 引擎工厂 · 门控 · 断言助手 · 各表 scratch
+
+       ── 为什么没有「按引擎」的目录 ───────────────────────────────────────
+       同一条用例在三个引擎上跑，引擎只是 [RealDbTheory] 的实参（见本文末尾）；
+       为某一家单独立目录等于把「只有一份方法体」这个唯一保障拆散。
+
+       ── DML 必做往返自证（*RoundTripTests.cs）────────────────────────────
+       每条 DML 用例按「准备 → 正向 → 读回验证（含非目标） → 逆向 → 读回自证 → 清空」走：
+         INSERT：清空 → 插入 → SELECT 逐字段验证 → DELETE → SELECT 验空；
+         UPDATE：清空 → 准备目标 row1 + 非目标 row2 → SELECT 对齐 → UPDATE →
+                 SELECT 验目标已变 → SELECT 验非目标没被误改 → 改回 → SELECT 验复原；
+         DELETE：清空 → 准备目标 row2 + 非目标 row1 → SELECT 对齐 → DELETE →
+                 SELECT 验目标已删 → SELECT 验非目标仍在且字段未变。
+       原因：只看返回值等于「数据库说动了 N 行」，只看一次 SELECT 分不清
+       「确实写成了 A」和「本来就是 A、DML 没生效」。显式准备「目标/非目标」两类数据
+       并各自 SELECT，才能同时钉死「动对了行」「没动错行」。
+       非目标行是必须的：UPDATE/DELETE 的 WHERE 若被误译成恒真，目标行照样正确，
+       只有「隔壁那行也被改/删」能暴露问题。
+
+       ── 表复用 + DELETE 清空（不用 TRUNCATE / DROP+CREATE）───────────────
+       表「首次创建、之后 DELETE FROM 清空」复用（RealDbScratch.EnsureExists + Clear）。
+       DELETE FROM 不回退自增序列，所以<b>任何用例都不得写死 id 绝对值</b>，
+       定位一律走业务键（name），主键正确性只断「去重后数量 == 行数」（DmlRoundTrip.DistinctIdCount）。
+
+       ── 引擎是方法参数，不是目录 ─────────────────────────────────────────
+       同一条用例用 [RealDbTheory] + MemberData(RealDbEngines.Configured) 在三个引擎
+       各跑一遍，测试名形如 `WhereTests.等值比较(engine: SqlServer)`。
+       三库内容一致性由「只有一份方法体」保证，不靠人工对齐三份文件。
+       只有「该引擎能做、别家做不了」的用例才用 [RealDbFact(引擎)]（OUTPUT / RETURNING /
+       构建期否决），它们仍然留在对应的知识点文件里，不单独建引擎目录。
+
+       ── 加用例的正确姿势 ────────────────────────────────────────────────
+       1. 先定它属于哪个知识点 → 找对应目录与文件（没有就新建）；
+       2. 用 [RealDbTheory] 写一条，三库自动展开；
+       3. 断言「值/行序」，不要只断行数，也不要断全文 SQL（文本差异归 Dialect.Tests）；
+       4. 若它要写库 → 用 RealDbScratch，并给类加 [Collection(ScratchCollection.Name)]，
+          否则并行时会和别的类抢同一张临时表。 -->
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- SqlClient 在 InvariantGlobalization=true 下初始化会失败，显式钉住 -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <!-- 驱动版本集中在 Directory.Packages.props 锁定，与各 Provider 保持同一条线 -->
+    <PackageReference Include="Microsoft.Data.SqlClient" />
+    <PackageReference Include="MySqlConnector" />
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="Oracle.ManagedDataAccess.Core" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\WaahDBL\WaahDBL.csproj" />
+    <ProjectReference Include="..\..\src\WaahDBL.Provider.SqlServer\WaahDBL.Provider.SqlServer.csproj" />
+    <ProjectReference Include="..\..\src\WaahDBL.Provider.MySql\WaahDBL.Provider.MySql.csproj" />
+    <ProjectReference Include="..\..\src\WaahDBL.Provider.PostgreSql\WaahDBL.Provider.PostgreSql.csproj" />
+    <ProjectReference Include="..\..\src\WaahDBL.Provider.Oracle\WaahDBL.Provider.Oracle.csproj" />
+    <ProjectReference Include="..\..\src\WaahDBL.Provider.Sqlite\WaahDBL.Provider.Sqlite.csproj" />
+  </ItemGroup>
+
+</Project>

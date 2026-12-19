@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Golden SQL：builder 链 → ToSql() 与金样逐字符对比（零依赖，CI 全量跑）+ 能力矩阵逐格断言 -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <ProjectReference Include="..\..\src\WaahDBL\WaahDBL.csproj" />
+    <ProjectReference Include="..\..\src\WaahDBL.Provider.SqlServer\WaahDBL.Provider.SqlServer.csproj" />
+    <ProjectReference Include="..\..\src\WaahDBL.Provider.PostgreSql\WaahDBL.Provider.PostgreSql.csproj" />
+    <ProjectReference Include="..\..\src\WaahDBL.Provider.MySql\WaahDBL.Provider.MySql.csproj" />
+    <ProjectReference Include="..\..\src\WaahDBL.Provider.Oracle\WaahDBL.Provider.Oracle.csproj" />
+    <ProjectReference Include="..\..\src\WaahDBL.Provider.Sqlite\WaahDBL.Provider.Sqlite.csproj" />
+  </ItemGroup>
+
+  <!-- 排版纯函数（PrettyLayout / SqlWriter）的逐格断言：
+       这两个类只以源码形式存在于 src\Shared\，不进任何 dll，故测试程序集同样链接源码后直接测。 -->
+  <ItemGroup>
+    <Compile Include="..\..\src\Shared\**\*.cs" LinkBase="Shared" />
+  </ItemGroup>
+
+</Project>

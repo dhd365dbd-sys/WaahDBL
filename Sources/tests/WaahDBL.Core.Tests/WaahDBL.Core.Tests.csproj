@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Core 单测：元数据 / 校验防线 / lambda→SqlNode 结构断言 -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <ProjectReference Include="..\..\src\WaahDBL\WaahDBL.csproj" />
+  </ItemGroup>
+
+  <!-- 测试基建：渲染器替身 TestQueryRenderer 要用这两个纯工具类（排版/行缓冲），
+       它们不在任何 dll 里公开，故测试程序集直接把源码编进来（与 provider 同一套源码链接方式）。 -->
+  <ItemGroup>
+    <Compile Include="..\..\src\Shared\**\*.cs" LinkBase="Shared" />
+  </ItemGroup>
+
+</Project>

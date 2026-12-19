@@ -1,0 +1,20 @@
+<Project>
+
+  <!-- 全局编译属性：所有工程继承（V17 §6 / D46）
+       语言版本 = C# 6.0（用户拍板：低版本 IDE 可读）
+       ⚠️ 因此禁用三个依赖新语法的开关：ImplicitUsings(C#10 global using) / Nullable(C#8) / LangVersion 默认值 -->
+  <PropertyGroup>
+    <LangVersion>6.0</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <Version>0.1.0-dev</Version>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Deterministic>true</Deterministic>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <!-- 核心包铁律（D37/D38 的物理保证）：
+       src/WaahDBL 的 csproj 里不允许出现任何 PackageReference —— 只用 System.Data.Common 抽象。
+       驱动依赖全部锁在各自 Provider 包内。review csproj 即可验证。 -->
+
+</Project>

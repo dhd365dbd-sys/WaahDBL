@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Provider 包：Oracle 方言（D38 数据驱动：标志 + 模板 + 钩子，无 visitor 子类）
+       驱动包在实现本方言时加入（版本锁在根 Directory.Packages.props）。 -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>WaahDBL.Providers.Oracle</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WaahDBL\WaahDBL.csproj" />
+  </ItemGroup>
+
+  <!-- V71：批量插入的驱动专有通道（ExecuteBulk）走 OracleBulkCopy（数组绑定）。
+       D37 铁律禁止的是「核心包引驱动」，provider 包引各自驱动正是分包的初衷。 -->
+  <ItemGroup>
+    <PackageReference Include="Oracle.ManagedDataAccess.Core" />
+  </ItemGroup>
+
+  <!-- 共享渲染工具源码（PrettyLayout / SqlWriter）：源码一份，编译进本 provider 自己的 DLL。
+       因此不需要经 Core 的公开 API、也不需要 InternalsVisibleTo。 -->
+  <ItemGroup>
+    <Compile Include="..\Shared\**\*.cs" LinkBase="Shared" />
+  </ItemGroup>
+
+</Project>

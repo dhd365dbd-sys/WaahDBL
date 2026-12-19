@@ -1,0 +1,26 @@
+<Project>
+
+  <!-- 中央包版本管理（CPM，V17 §6）：全库版本只写一次。
+       驱动包在实现对应 Provider 时再补进来；当前只放测试基建。 -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageVersion Include="xunit" Version="2.9.2" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <!-- M1 打样：Sqlite 驱动（Demo 与 Golden 测试的验证目标） -->
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="8.0.10" />
+    <!-- 真库测试驱动（tests/WaahDBL.RealDb.Tests）。
+         注意：驱动只被**测试工程**引用，src 下的 Provider 依旧只出 SQL 文本、
+         不引任何驱动 —— D37 铁律不变，review csproj 即可验证。 -->
+    <PackageVersion Include="Microsoft.Data.SqlClient" Version="5.2.2" />
+    <PackageVersion Include="MySqlConnector" Version="2.3.7" />
+    <PackageVersion Include="Npgsql" Version="8.0.5" />
+    <!-- Oracle 真库驱动（官方托管驱动，无需安装 Oracle Client）。
+         仍只被测试工程引用，src 的 Provider 不引驱动 —— D37 铁律不变。 -->
+    <PackageVersion Include="Oracle.ManagedDataAccess.Core" Version="23.9.0" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Provider 包：Sqlite 方言（D38 数据驱动：标志 + 模板 + 钩子，无 visitor 子类）
+       驱动包在实现本方言时加入（版本锁在根 Directory.Packages.props）。 -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>WaahDBL.Providers.Sqlite</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WaahDBL\WaahDBL.csproj" />
+  </ItemGroup>
+
+  <!-- 共享渲染工具源码（PrettyLayout / SqlWriter）：源码一份，编译进本 provider 自己的 DLL。
+       因此不需要经 Core 的公开 API、也不需要 InternalsVisibleTo。 -->
+  <ItemGroup>
+    <Compile Include="..\Shared\**\*.cs" LinkBase="Shared" />
+  </ItemGroup>
+
+</Project>

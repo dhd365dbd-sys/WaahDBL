@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 集成层：SQLite 冒烟默认运行（零凭据、零安装）；
+       其余真库（SQL Server / PostgreSQL / MySQL / Oracle）保持 Skip，给连接串才跑（发版前手动）。
+       驱动只在测试侧引用，核心包永远不引（D37 铁律）。 -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\WaahDBL\WaahDBL.csproj" />
+    <ProjectReference Include="..\..\src\WaahDBL.Provider.Sqlite\WaahDBL.Provider.Sqlite.csproj" />
+  </ItemGroup>
+
+</Project>
